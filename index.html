@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debt Payoff Planner</title>
+<meta name="description" content="Free debt payoff planner. Compare the avalanche and snowball methods on your own debts, see your debt-free date, total interest, and what each method saves. Runs entirely in your browser.">
+<style>
+  :root{
+    --bg:#0a0f0d; --panel:#121a16; --panel2:#0f1713; --line:#1f2b24;
+    --text:#e6f0ea; --muted:#8aa298; --accent:#22c55e; --accent2:#38bdf8;
+    --warn:#f59e0b; --danger:#ef4444; --radius:14px;
+    font-synthesis:none; -webkit-text-size-adjust:100%;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 50% -10%, #11201a 0%, var(--bg) 60%);
+    color:var(--text); font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5; min-height:100vh;
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:28px 18px 64px}
+  .brand{font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+  h1{font-size:clamp(26px,5vw,38px); line-height:1.1; margin:.35em 0 .25em; letter-spacing:-.02em}
+  .sub{color:var(--muted); max-width:56ch; margin:0 0 22px}
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid var(--line); border-radius:var(--radius); padding:18px}
+  .debts{overflow-x:auto}
+  table{width:100%; border-collapse:collapse; min-width:520px}
+  th{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); text-align:left; font-weight:600; padding:0 8px 8px}
+  th.num,td.num{text-align:right}
+  td{padding:5px 8px}
+  input[type=text],input[type=number]{
+    width:100%; background:#0b120f; border:1px solid var(--line); color:var(--text);
+    border-radius:9px; padding:9px 10px; font-size:15px; font-variant-numeric:tabular-nums;
+  }
+  td.num input{text-align:right}
+  input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(34,197,94,.14)}
+  .rm{background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:4px 6px; line-height:1}
+  .rm:hover{color:var(--danger)}
+  .row-tools{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px}
+  button.ghost{background:#0b120f; border:1px solid var(--line); color:var(--text); border-radius:10px; padding:9px 14px; font-size:14px; cursor:pointer; font-weight:600}
+  button.ghost:hover{border-color:var(--accent)}
+  .budget{display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; margin:18px 0 6px}
+  .budget label{display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; margin-bottom:6px}
+  .budget .field{flex:1; min-width:180px}
+  .msg{margin:16px 0 0; padding:14px 16px; border-radius:12px; font-size:14.5px; display:none}
+  .msg.warn{display:block; background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.35); color:#fde4b0}
+  .msg.bad{display:block; background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.35); color:#f6c2c2}
+  .cards{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:22px}
+  @media (max-width:620px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px; position:relative}
+  .card.win{border-color:var(--accent); box-shadow:0 0 0 1px rgba(34,197,94,.35)}
+  .card h3{margin:0 0 2px; font-size:16px; display:flex; align-items:center; gap:8px}
+  .dot{width:9px; height:9px; border-radius:50%; display:inline-block}
+  .card .meth{color:var(--muted); font-size:12.5px; margin:0 0 14px}
+  .big{font-size:30px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.15}
+  .big .u{font-size:14px; color:var(--muted); font-weight:600; letter-spacing:0}
+  .kv{display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--line); font-size:14px}
+  .kv:first-of-type{margin-top:12px}
+  .kv .k{color:var(--muted)}
+  .kv .v{font-variant-numeric:tabular-nums; font-weight:600}
+  .tag{position:absolute; top:-10px; right:14px; background:var(--accent); color:#04120a; font-size:11px; font-weight:700; letter-spacing:.04em; padding:3px 9px; border-radius:999px; text-transform:uppercase}
+  .verdict{margin-top:18px; padding:16px 18px; border-radius:12px; background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.3); font-size:15.5px}
+  .verdict b{color:var(--accent)}
+  .order{margin-top:10px; font-size:13px; color:var(--muted)}
+  .order ol{margin:6px 0 0; padding-left:20px}
+  details{margin-top:26px; border-top:1px solid var(--line); padding-top:16px}
+  summary{cursor:pointer; font-weight:600; color:var(--text)}
+  details p{color:var(--muted); font-size:14px}
+  footer{margin-top:34px; color:var(--muted); font-size:12.5px; line-height:1.7}
+  footer a{color:var(--accent2); text-decoration:none}
+  a.src{color:var(--accent2); text-decoration:none}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0a0f0d"><link rel="apple-touch-icon" href="icon-192.png"></head>
+<body>
+<div class="wrap">
+  <div class="brand">The Staley Social</div>
+  <h1>Debt payoff planner</h1>
+  <p class="sub">Put in your debts and what you can pay each month. See your debt-free date, the total interest, and exactly what the avalanche method saves over the snowball. Everything stays in your browser.</p>
+
+  <div class="panel">
+    <div class="debts">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th>Debt</th>
+            <th class="num">Balance</th>
+            <th class="num">APR&nbsp;%</th>
+            <th class="num">Min / mo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="row-tools">
+      <button class="ghost" id="add">+ Add a debt</button>
+      <button class="ghost" id="reset">Reset to example</button>
+    </div>
+
+    <div class="budget">
+      <div class="field">
+        <label for="budget">Total you can pay each month</label>
+        <input type="number" id="budget" min="0" step="10" inputmode="decimal">
+      </div>
+    </div>
+
+    <div class="msg" id="msg"></div>
+
+    <div class="cards" id="cards">
+      <div class="card" id="cardAv">
+        <div class="tag" id="tagAv" style="display:none">Lowest cost</div>
+        <h3><span class="dot" style="background:var(--accent)"></span>Avalanche</h3>
+        <p class="meth">Highest interest rate first</p>
+        <div class="big" id="avMonths">&middot;</div>
+        <div class="kv"><span class="k">Debt-free by</span><span class="v" id="avDate">&middot;</span></div>
+        <div class="kv"><span class="k">Total interest</span><span class="v" id="avInt">&middot;</span></div>
+        <div class="kv"><span class="k">Total paid</span><span class="v" id="avPaid">&middot;</span></div>
+        <div class="order" id="avOrder"></div>
+      </div>
+      <div class="card" id="cardSn">
+        <h3><span class="dot" style="background:var(--accent2)"></span>Snowball</h3>
+        <p class="meth">Smallest balance first</p>
+        <div class="big" id="snMonths">&middot;</div>
+        <div class="kv"><span class="k">Debt-free by</span><span class="v" id="snDate">&middot;</span></div>
+        <div class="kv"><span class="k">Total interest</span><span class="v" id="snInt">&middot;</span></div>
+        <div class="kv"><span class="k">Total paid</span><span class="v" id="snPaid">&middot;</span></div>
+        <div class="order" id="snOrder"></div>
+      </div>
+    </div>
+
+    <div class="verdict" id="verdict" style="display:none"></div>
+  </div>
+
+  <details>
+    <summary>How this works, and what it is not</summary>
+    <p>Each month the planner adds interest to every balance (APR divided by twelve), pays every minimum, then throws whatever is left at one target debt. The <b>avalanche</b> aims the extra at your highest interest rate, which always costs the least interest. The <b>snowball</b> aims it at your smallest balance, which clears individual debts faster and can be easier to stick with. Both use the same monthly budget, so the gap between them is real.</p>
+    <p>This is an estimate on the numbers you enter. It assumes fixed APRs, fixed minimums, and that you pay the full budget every month. It does not know about fees, promotional rates, changing minimums, or your real statement dates. It is a planning tool, not financial advice.</p>
+  </details>
+
+  <footer>
+    Nothing you type leaves your device. No accounts, no tracking.<br>
+    Built by <a href="https://thestaleysocial.com" target="_blank" rel="noopener">The Staley Social</a>. Free and open source (MIT) &middot; <a class="src" href="https://github.com/Jamitheone/debt-payoff" target="_blank" rel="noopener">source on GitHub</a>.
+  </footer>
+</div>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));</script></body>
+</html>
